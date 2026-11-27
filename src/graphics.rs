@@ -1729,9 +1729,10 @@ impl GraphicsState {
         let has_geometry = self.render_target_state.is_some_and(|key| key.3);
         let request_redraw = updates_gui.request_redraw;
 
-        // Calculate the actual 3D viewport restricted by the GUI
+        // Calculate the actual 3D viewport restricted by the GUI. `width` and `height` are in
+        // physical pixels, so the GUI size must be too.
         let (vp_x, vp_y, vp_width, vp_height) =
-            viewport_rect(gui.size, width, height, ui_settings, 0.);
+            viewport_rect(gui.size_px, width, height, ui_settings, 0.);
 
         // Geometry prepass: render opaque geometry into the 1-sample depth texture used
         // by both contour lines and SSAO.
