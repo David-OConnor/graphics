@@ -218,7 +218,8 @@ where
             input_settings: self.scene.input_settings.clone(),
             background_color: self.scene.background_color,
             window_title: self.scene.window_title.clone(),
-            window_size: self.scene.window_size,
+            // The requested size is logical, and the window may have been maximized instead.
+            window_size: (size.width as f32, size.height as f32),
             gui_size: self.scene.gui_size,
             adapter_info: Some(adapter.get_info()),
         };

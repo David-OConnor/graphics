@@ -438,8 +438,10 @@ pub struct Scene {
     pub input_settings: InputSettings,
     pub background_color: (f32, f32, f32),
     pub window_title: String,
+    /// Physical pixels, once the window exists.
     pub window_size: (f32, f32),
-    /// A duplicate of GUI.size, to be available to the application.
+    /// The size reserved by the UI (`EngineUpdates::ui_reserved_px`), in physical pixels. Set by
+    /// the engine each frame.
     pub gui_size: (f32, f32),
     /// The GPU the renderer selected; e.g. to tune settings to integrated vs discrete graphics.
     /// Set by the engine once it has created the adapter; `None` before then. Read-only for
@@ -684,8 +686,8 @@ pub struct EngineUpdates {
     /// Request another frame after the current one. Use this for application-side animation or
     /// computation that must continue without a new window or input event.
     pub request_redraw: bool,
-    /// X, Y. Reported by the UI, e.g. from SidePanel.response.rect.width()
-    /// and TopBottomPanel.response.rect.heigh() etc.
+    /// X, Y, in EGUI points (not physical pixels, despite the name). Reported by the UI, e.g. from
+    /// SidePanel.response.rect.width() and TopBottomPanel.response.rect.height() etc.
     pub ui_reserved_px: (f32, f32),
     /// For updating graphics settings (MSAA etc) from the application.
     pub graphics_settings: Option<GraphicsSettings>,

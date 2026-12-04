@@ -117,11 +117,15 @@ impl GuiState {
             if self.size != new_size {
                 resize_required = true;
                 self.size = new_size;
-
-                // Allows us to access the GUI size in places where the Scene is available, e.g.
-                // the application.
-                graphics.scene.gui_size = self.size;
             }
+
+            // Physical pixels, like `Scene::window_size`. Set each frame, since the scale factor
+            // can change without the UI size changing; e.g. moving to another monitor.
+            let pixels_per_pt = ctx.pixels_per_point();
+            graphics.scene.gui_size = (
+                (self.size.0 * pixels_per_pt).round(),
+                (self.size.1 * pixels_per_pt).round(),
+            );
 
             // Submit overlays before egui ends and tessellates this pass. Submitting them afterward
             // leaves them queued for a later frame, which is visible when an overlay follows a
