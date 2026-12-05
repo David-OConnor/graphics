@@ -53,7 +53,7 @@ pub(crate) fn draw_text_overlay(
     // Keep entity labels above the 3D render pass, but below egui windows and popups.
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Background,
-        egui::Id::new("entity_labels"),
+        egui::Id::unique("entity_labels"),
     ));
     for (pos, overlay) in labels {
         let (r, g, b, a) = overlay.color;
@@ -121,7 +121,7 @@ pub(crate) fn draw_framerate(
 
     let painter = ctx.layer_painter(egui::LayerId::new(
         egui::Order::Foreground,
-        egui::Id::new("framerate_display"),
+        egui::Id::unique("framerate_display"),
     ));
 
     let text = format!("{:.0} FPS", graphics_state.fps_value);

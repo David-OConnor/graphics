@@ -178,7 +178,7 @@ pub(crate) fn draw_vector_overlays(
     let pixels_per_pt = ctx.pixels_per_point();
     let painter = ctx.layer_painter(LayerId::new(
         Order::Background,
-        egui::Id::new("vector_overlays"),
+        egui::Id::unique("vector_overlays"),
     ));
 
     for overlay in &graphics_state.scene.vector_overlays {

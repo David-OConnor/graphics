@@ -22,9 +22,10 @@ lin_alg = { version = "1.4.3", features = ["computer_graphics"] }
 # 3D and graphics libraries. There is a degree of interdependence between them.
 wgpu = "30.0.1"
 winit = "0.30.13"
-egui = "0.36.2"
-egui-wgpu = "0.36.2"
-egui-winit = "0.36.2"
+# Fonts are opt-in as of 0.37; this matches the old default set, emoji included.
+egui = { version = "0.37.0", features = ["monochrome_emoji_fonts"] }
+egui-wgpu = "0.37.0"
+egui-winit = "0.37.0"
 
 pollster = "1.0"  # For 2 WGPU init fns that use async.
 image = "0.25" # For loading textures
