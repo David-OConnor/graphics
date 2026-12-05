@@ -22,9 +22,13 @@ pub(crate) struct GuiState {
     pub egui_renderer: Renderer,
     /// Used to disable inputs while the mouse is in the GUI section.
     pub mouse_in_gui: bool,
-    /// We store this, so we know if we need to perform a resize if it changes.
+    /// The size the GUI reserves, in EGUI points, as the application reports it. We store this,
+    /// so we know if we need to perform a resize if it changes.
     /// (X, Y)
     pub size: (f32, f32),
+    /// `size`, in physical pixels. Matches the surface size, the render viewport, and cursor
+    /// positions from winit.
+    pub size_px: (f32, f32),
 }
 
 impl GuiState {
@@ -63,6 +67,7 @@ impl GuiState {
             egui_renderer,
             mouse_in_gui: false,
             size: (0., 0.),
+            size_px: (0., 0.),
         }
     }
 
@@ -112,20 +117,25 @@ impl GuiState {
         let mut full_output = ctx.run_ui(raw_input, |ui| {
             *updates_gui = gui_handler(user_state, ui, &mut graphics.scene);
 
+            // The application reports this in EGUI points, e.g. from a panel's `response.rect`.
+            // The 3D viewport is in physical pixels; these differ when the display is scaled,
+            // e.g. 125% on Windows. Treating points as pixels makes the viewport extend under the
+            // UI, so the center of the 3D view sits above the center of its visible area.
             let new_size = updates_gui.ui_reserved_px;
+            let ppp = screen_descriptor.pixels_per_point;
+            let new_size_px = (new_size.0 * ppp, new_size.1 * ppp);
 
-            if self.size != new_size {
+            // Also check the pixel size, as the scale factor may change, e.g. when moving the
+            // window to a different monitor.
+            if self.size != new_size || self.size_px != new_size_px {
                 resize_required = true;
                 self.size = new_size;
-            }
+                self.size_px = new_size_px;
 
-            // Physical pixels, like `Scene::window_size`. Set each frame, since the scale factor
-            // can change without the UI size changing; e.g. moving to another monitor.
-            let pixels_per_pt = ctx.pixels_per_point();
-            graphics.scene.gui_size = (
-                (self.size.0 * pixels_per_pt).round(),
-                (self.size.1 * pixels_per_pt).round(),
-            );
+                // Allows us to access the GUI size in places where the Scene is available, e.g.
+                // the application. In physical pixels, like `scene.window_size`.
+                graphics.scene.gui_size = self.size_px;
+            }
 
             // Submit overlays before egui ends and tessellates this pass. Submitting them afterward
             // leaves them queued for a later frame, which is visible when an overlay follows a

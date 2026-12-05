@@ -288,21 +288,19 @@ where
                     self.graphics.as_ref().unwrap().window.request_redraw();
                 }
             }
+            // `position` and `inner_size` are in physical pixels.
             WindowEvent::CursorMoved { position, .. } => {
-                // `position` is in physical pixels, as is `scene.gui_size`.
-                let (gui_w, gui_h) = graphics.scene.gui_size;
-
                 let in_ui_horizontal = match self.ui_settings.layout_sides {
-                    UiLayoutSides::Left => position.x < gui_w as f64,
+                    UiLayoutSides::Left => position.x < gui.size_px.0 as f64,
                     UiLayoutSides::Right => {
-                        position.x > window.inner_size().width as f64 - gui_w as f64
+                        position.x > window.inner_size().width as f64 - gui.size_px.0 as f64
                     }
                 };
 
                 let in_ui_vertical = match self.ui_settings.layout_top_bottom {
-                    UiLayoutTopBottom::Top => position.y < gui_h as f64,
+                    UiLayoutTopBottom::Top => position.y < gui.size_px.1 as f64,
                     UiLayoutTopBottom::Bottom => {
-                        position.y > window.inner_size().height as f64 - gui_h as f64
+                        position.y > window.inner_size().height as f64 - gui.size_px.1 as f64
                     }
                 };
                 let mouse_in_gui = in_ui_horizontal || in_ui_vertical;
@@ -486,9 +484,9 @@ where
 }
 
 /// Used in render, the text display pipeline, and may be used by applications, e.g. in mapping
-/// 2d to 3d.
-///
-/// `ui_size` and the window size must share units: both physical pixels, or both EGUI points.
+/// 2d to 3d. `ui_size` and the window size must be in the same units: Either both in physical
+/// pixels (e.g. `scene.gui_size` and `scene.window_size`), or both in EGUI points. The result
+/// is in those units.
 pub fn viewport_rect(
     ui_size: (f32, f32),
     win_width: u32,
