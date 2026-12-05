@@ -12,6 +12,8 @@ pub struct TextOverlay {
     /// Red, Greed, Blue, alpha
     pub color: (u8, u8, u8, u8),
     pub font_family: FontFamily,
+    /// Hide the label when the camera is farther than this from its entity. `None` always shows it.
+    pub max_dist: Option<f32>,
 }
 
 impl Default for TextOverlay {
@@ -21,6 +23,7 @@ impl Default for TextOverlay {
             size: 13.,
             color: (255, 255, 255, 255),
             font_family: FontFamily::Proportional,
+            max_dist: None,
         }
     }
 }
@@ -206,9 +209,16 @@ impl GraphicsState {
         );
 
         let proj_view = self.scene.camera.proj_mat.clone() * self.scene.camera.view_mat();
+        let cam_posit = self.scene.camera.position;
 
         for e in &self.scene.entities {
             if let Some(overlay) = &e.overlay_text {
+                if let Some(max_dist) = overlay.max_dist
+                    && (e.position - cam_posit).magnitude_squared() > max_dist.powi(2)
+                {
+                    continue;
+                }
+
                 // Slight vertical offset above the entity (tune as you like).
                 let label_world = Vec3 {
                     x: e.position.x,
