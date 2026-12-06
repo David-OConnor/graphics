@@ -1,6 +1,6 @@
 //! For drawing text on over 3D graphics, using EGUI's painer.
 
-use egui::{Align2, Color32, Context, FontFamily, FontId, Pos2};
+use egui::{Align2, Color32, Context, FontFamily, FontId, Pos2, vec2};
 use lin_alg::f32::{Vec3, Vec4};
 
 use crate::{UiSettings, graphics::GraphicsState, types::FramerateDisplay, viewport_rect};
@@ -14,6 +14,8 @@ pub struct TextOverlay {
     pub font_family: FontFamily,
     /// Hide the label when the camera is farther than this from its entity. `None` always shows it.
     pub max_dist: Option<f32>,
+    /// Faux bold: draws the text several times with small offsets.
+    pub bold: bool,
 }
 
 impl Default for TextOverlay {
@@ -24,6 +26,7 @@ impl Default for TextOverlay {
             color: (255, 255, 255, 255),
             font_family: FontFamily::Proportional,
             max_dist: None,
+            bold: false,
         }
     }
 }
@@ -57,15 +60,24 @@ pub(crate) fn draw_text_overlay(
     ));
     for (pos, overlay) in labels {
         let (r, g, b, a) = overlay.color;
+        let font = FontId::new(overlay.size, overlay.font_family.clone());
+        let color = Color32::from_rgba_unmultiplied(r, g, b, a);
 
-        painter.text(
-            pos,
-            Align2::CENTER_BOTTOM,
-            &overlay.text,
-            // todo: Font size may need to be part of the label.
-            FontId::new(overlay.size, overlay.font_family.clone()),
-            Color32::from_rgba_unmultiplied(r, g, b, a),
-        );
+        if overlay.bold {
+            // Half the added stroke width, in points.
+            let h = (overlay.size * 0.02).max(0.3);
+            for offset in [vec2(-h, 0.), vec2(h, 0.), vec2(0., -h), vec2(0., h)] {
+                painter.text(
+                    pos + offset,
+                    Align2::CENTER_BOTTOM,
+                    &overlay.text,
+                    font.clone(),
+                    color,
+                );
+            }
+        } else {
+            painter.text(pos, Align2::CENTER_BOTTOM, &overlay.text, font, color);
+        }
     }
 }
 
