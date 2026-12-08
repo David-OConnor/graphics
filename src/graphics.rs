@@ -217,6 +217,14 @@ pub(crate) struct GraphicsState {
 /// keeps the displayed value steady enough to read.
 const FPS_UPDATE_INTERVAL: f32 = 0.25;
 
+fn opacity_cutoff(single_sided_meshes: &[usize], mesh: usize) -> f32 {
+    if single_sided_meshes.contains(&mesh) {
+        1.
+    } else {
+        0.99
+    }
+}
+
 impl GraphicsState {
     pub(crate) fn new(
         device: &Device,
@@ -966,7 +974,8 @@ impl GraphicsState {
             };
 
             // If opacity bucket changed since last rebuild, our slot is invalid → full rebuild.
-            let now_is_transparent = ent.opacity < 0.99;
+            let now_is_transparent =
+                ent.opacity < opacity_cutoff(&self.scene.single_sided_transparent_meshes, ent.mesh);
             if now_is_transparent != ent.buf_is_transparent {
                 needs_full_rebuild = true;
                 break;
@@ -1083,6 +1092,7 @@ impl GraphicsState {
                 .as_ref()
                 .filter(|shadows| i != shadows.receiver_mesh && !mesh.indices.is_empty())
                 .map(|shadows| &shadows.caster_classes);
+            let cutoff = opacity_cutoff(&scene.single_sided_transparent_meshes, i);
             let mut instance_count_this_mesh = 0;
             let mut instance_count_this_mesh_transparent = 0;
             let mut instance_count_this_mesh_outline = 0;
@@ -1104,7 +1114,7 @@ impl GraphicsState {
                     i_outline += 1;
                 }
 
-                if entity.opacity < 0.99 {
+                if entity.opacity < cutoff {
                     instance_data_transparent.extend_from_slice(&instance.to_bytes());
                     instance_count_this_mesh_transparent += 1;
 
@@ -1539,16 +1549,16 @@ impl GraphicsState {
             }
         }
 
-        // Make a render pass for opaque meshes, and transparent ones. We separate them to only
-        // back-cull opaque ones.
-        // We draw transparent meshes in two passes, for proper surface culling.
+        // Draw single-sided transparency after ordinary transparency, so it can
+        // blend over translucent backgrounds such as the floor.
         let shadow_receiver = floor_receiver_mesh.zip(self.floor_shadow_pass.as_ref());
-        for (inst_buf, pipeline, mappings, shadow_side) in [
+        for (inst_buf, pipeline, mappings, shadow_side, single_sided) in [
             (
                 &self.instance_buf,
                 &self.pipeline_mesh,
                 &self.mesh_mappings,
                 None,
+                false,
             ),
             // The order might matter here, i.e. running the back transparent pipeline before
             // the front transparent one.
@@ -1557,15 +1567,26 @@ impl GraphicsState {
                 &self.pipeline_mesh_transparent_back,
                 &self.mesh_mappings_transparent,
                 Some(0),
+                false,
             ),
             (
                 &self.instance_buf_transparent,
                 &self.pipeline_mesh_transparent,
                 &self.mesh_mappings_transparent,
                 Some(1),
+                false,
+            ),
+            (
+                &self.instance_buf_transparent,
+                &self.pipeline_mesh_transparent,
+                &self.mesh_mappings_transparent,
+                Some(1),
+                true,
             ),
         ] {
-            if inst_buf.size() == 0 {
+            if inst_buf.size() == 0
+                || (single_sided && self.scene.single_sided_transparent_meshes.is_empty())
+            {
                 continue;
             }
 
@@ -1582,7 +1603,9 @@ impl GraphicsState {
                 let (vertex_start_this_mesh, instance_start_this_mesh, instance_count_this_mesh) =
                     mappings[i];
 
-                if instance_count_this_mesh == 0 {
+                let skip = shadow_side.is_some()
+                    && self.scene.single_sided_transparent_meshes.contains(&i) != single_sided;
+                if instance_count_this_mesh == 0 || skip {
                     start_ind += mesh.indices.len() as u32;
                     continue;
                 }

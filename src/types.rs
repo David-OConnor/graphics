@@ -427,6 +427,8 @@ pub enum ControlScheme {
 #[derive(Clone, Debug)]
 pub struct Scene {
     pub meshes: Vec<Mesh>,
+    /// Mesh indices whose translucent instances are drawn once, on their front faces.
+    pub single_sided_transparent_meshes: Vec<usize>,
     pub gaussians: Vec<Gaussian>,
     pub entities: Vec<Entity>,
     /// View-only vector graphics composited over the 3D viewport.
@@ -453,6 +455,7 @@ impl Default for Scene {
     fn default() -> Self {
         Self {
             meshes: Vec::new(),
+            single_sided_transparent_meshes: Vec::new(),
             gaussians: Vec::new(),
             entities: Vec::new(),
             vector_overlays: Vec::new(),

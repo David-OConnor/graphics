@@ -209,6 +209,9 @@ where
             // These collections can become large. Move them rather than cloning all mesh vertices
             // and entity data into the renderer.
             meshes: std::mem::take(&mut self.scene.meshes),
+            single_sided_transparent_meshes: std::mem::take(
+                &mut self.scene.single_sided_transparent_meshes,
+            ),
             gaussians: std::mem::take(&mut self.scene.gaussians),
             entities: std::mem::take(&mut self.scene.entities),
             vector_overlays: std::mem::take(&mut self.scene.vector_overlays),
