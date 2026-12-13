@@ -422,6 +422,24 @@ pub enum ControlScheme {
     Fps,
     /// The mouse rotates the camera around a fixed point.
     Arc { center: Vec3 },
+    /// Orbit with world Y up and no roll.
+    ArcLocked { center: Vec3 },
+}
+
+impl ControlScheme {
+    pub fn orbit_center(self) -> Option<Vec3> {
+        match self {
+            Self::Arc { center } | Self::ArcLocked { center } => Some(center),
+            _ => None,
+        }
+    }
+
+    pub fn orbit_center_mut(&mut self) -> Option<&mut Vec3> {
+        match self {
+            Self::Arc { center } | Self::ArcLocked { center } => Some(center),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

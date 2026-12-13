@@ -853,13 +853,13 @@ impl GraphicsState {
         input_settings: &InputSettings,
     ) {
         match input_settings.control_scheme {
-            ControlScheme::FreeCamera | ControlScheme::Arc { center: _ } => {
-                input::add_input_cmd_device(
-                    event,
-                    &mut self.inputs_commanded,
-                    input_settings.device_events_for_cam_controls,
-                )
-            }
+            ControlScheme::FreeCamera
+            | ControlScheme::Arc { .. }
+            | ControlScheme::ArcLocked { .. } => input::add_input_cmd_device(
+                event,
+                &mut self.inputs_commanded,
+                input_settings.device_events_for_cam_controls,
+            ),
             _ => unimplemented!(),
         }
     }
@@ -870,13 +870,13 @@ impl GraphicsState {
         input_settings: &InputSettings,
     ) {
         match input_settings.control_scheme {
-            ControlScheme::FreeCamera | ControlScheme::Arc { center: _ } => {
-                input::add_input_cmd_window(
-                    event,
-                    &mut self.inputs_commanded,
-                    input_settings.device_events_for_cam_controls,
-                )
-            }
+            ControlScheme::FreeCamera
+            | ControlScheme::Arc { .. }
+            | ControlScheme::ArcLocked { .. } => input::add_input_cmd_window(
+                event,
+                &mut self.inputs_commanded,
+                input_settings.device_events_for_cam_controls,
+            ),
             _ => unimplemented!(),
         }
     }
@@ -1209,6 +1209,13 @@ impl GraphicsState {
     }
 
     pub(crate) fn update_camera(&mut self, queue: &Queue) {
+        if matches!(
+            self.scene.input_settings.control_scheme,
+            ControlScheme::ArcLocked { .. }
+        ) {
+            self.scene.camera.level_horizon();
+        }
+
         queue.write_buffer(&self.camera_buf, 0, &self.scene.camera.to_bytes());
 
         if self.halo_expansion > 0.0 {
@@ -1692,6 +1699,13 @@ impl GraphicsState {
                     dt_secs,
                 ),
                 ControlScheme::Arc { center } => input::adjust_camera_arc(
+                    &mut self.scene.camera,
+                    &mut self.inputs_commanded,
+                    &self.scene.input_settings,
+                    center,
+                    dt_secs,
+                ),
+                ControlScheme::ArcLocked { center } => input::adjust_camera_arc_locked(
                     &mut self.scene.camera,
                     &mut self.inputs_commanded,
                     &self.scene.input_settings,

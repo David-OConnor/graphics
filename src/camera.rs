@@ -6,6 +6,7 @@ use lin_alg::f32::{Mat4, Quaternion, Vec3, Vec4};
 
 use crate::{
     copy_ne,
+    graphics::{FWD_VEC, RIGHT_VEC, UP_VEC},
     types::{F32_SIZE, MAT4_SIZE, VEC3_UNIFORM_SIZE},
 };
 
@@ -137,6 +138,39 @@ impl Camera {
             Handedness::Left => 1.,
             Handedness::Right => -1.,
         }
+    }
+
+    /// Remove roll while keeping the current viewing direction.
+    pub fn level_horizon(&mut self) {
+        let right = self.orientation.rotate_vec(RIGHT_VEC);
+        let up = self.orientation.rotate_vec(UP_VEC);
+        if right.y.abs() <= 4. * f32::EPSILON && up.y >= 0. {
+            return;
+        }
+
+        let (yaw, pitch) = self.horizon_angles();
+        self.orientation = Self::horizon_orientation(yaw, pitch);
+    }
+
+    pub(crate) fn horizon_angles(&self) -> (f32, f32) {
+        let forward = self.orientation.rotate_vec(FWD_VEC);
+        let horizontal = forward.x.hypot(forward.z);
+        let yaw = if horizontal > 4. * f32::EPSILON {
+            forward.x.atan2(forward.z)
+        } else {
+            // At a pole the right vector still gives a heading.
+            let right = self.orientation.rotate_vec(RIGHT_VEC);
+            (-right.z).atan2(right.x)
+        };
+
+        (yaw, (-forward.y).atan2(horizontal))
+    }
+
+    pub(crate) fn horizon_orientation(yaw: f32, pitch: f32) -> Quaternion {
+        let yaw = Quaternion::from_axis_angle(UP_VEC, yaw);
+        let pitch = Quaternion::from_axis_angle(RIGHT_VEC, pitch);
+
+        (yaw * pitch).to_normalized()
     }
 
     /// Calculate the view matrix: This is a translation of the negative coordinates of the camera's

@@ -1,5 +1,7 @@
 //! Handles keyboard and mouse input, eg for moving the camera.
 
+use std::f32::consts::FRAC_PI_2;
+
 use lin_alg::f32::{Quaternion, Vec3};
 // todo: remove Winit from this module if you can, and make it agnostic?
 use winit::event::{DeviceEvent, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
@@ -13,6 +15,7 @@ use crate::{
 };
 
 const EPS_MOUSE: f32 = 0.00001;
+const LOCKED_ARC_PITCH_LIMIT: f32 = FRAC_PI_2 - 0.001;
 
 #[derive(Default, Debug)]
 pub struct InputsCommanded {
@@ -499,4 +502,41 @@ pub fn adjust_camera_arc(
     }
 
     cam_moved || cam_rotated
+}
+
+/// Orbit with world Y as up. The wheel always zooms.
+pub(crate) fn adjust_camera_arc_locked(
+    cam: &mut Camera,
+    inputs: &mut InputsCommanded,
+    input_settings: &InputSettings,
+    center: Vec3,
+    dt: f32,
+) -> bool {
+    let orbiting = inputs.free_look
+        && (inputs.mouse_delta_x.abs() > EPS_MOUSE || inputs.mouse_delta_y.abs() > EPS_MOUSE);
+    if orbiting {
+        let rotate_amt = input_settings.rotate_sens * dt;
+        let (yaw, pitch) = cam.horizon_angles();
+        let yaw = yaw + inputs.mouse_delta_x * rotate_amt * cam.screen_x_sign();
+        let pitch = (pitch + inputs.mouse_delta_y * rotate_amt)
+            .clamp(-LOCKED_ARC_PITCH_LIMIT, LOCKED_ARC_PITCH_LIMIT);
+
+        let dist = (cam.position - center).magnitude();
+        cam.orientation = Camera::horizon_orientation(yaw, pitch);
+        cam.position = center - cam.orientation.rotate_vec(FWD_VEC) * dist;
+    }
+
+    let scrolling = inputs.scroll_down || inputs.scroll_up;
+    let scroll_up = inputs.scroll_up;
+    inputs.scroll_up = false;
+    inputs.scroll_down = false;
+
+    if scrolling && let ScrollBehavior::MoveRoll { move_amt, .. } = input_settings.scroll_behavior {
+        let amount = if scroll_up { -move_amt } else { move_amt };
+        cam.position += cam.orientation.rotate_vec(FWD_VEC) * amount;
+
+        return true;
+    }
+
+    orbiting
 }
