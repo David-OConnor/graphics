@@ -12,6 +12,7 @@ use winit::{
     application::ApplicationHandler,
     event::{DeviceEvent, DeviceId, ElementState, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow},
+    keyboard::{KeyCode, PhysicalKey},
     window::{Icon, WindowAttributes, WindowId},
 };
 
@@ -45,6 +46,19 @@ fn egui_owns_event_win(event: &WindowEvent) -> bool {
         WindowEvent::MouseWheel { .. } => true,
         _ => false,
     }
+}
+
+/// Whether this is a key press with Ctrl (Cmd on Mac) held, e.g. Ctrl + S to save. These are
+/// application shortcuts; the engine's movement keys ignore them. Shift is a movement modifier, so
+/// isn't included. Releases aren't either, so that keys don't stick.
+fn is_key_shortcut(event: &WindowEvent, modifiers: egui::Modifiers) -> bool {
+    let WindowEvent::KeyboardInput { event, .. } = event else {
+        return false;
+    };
+
+    modifiers.command
+        && event.state == ElementState::Pressed
+        && event.physical_key != PhysicalKey::Code(KeyCode::ShiftLeft)
 }
 
 /// Device-event counterpart to [`egui_owns_event_win`]. `MouseMotion` is the one that matters most:
@@ -256,7 +270,10 @@ where
         let for_egui = gui.owns_pointer() && egui_owns_event_win(&event);
 
         if !gui.mouse_in_gui && !for_egui {
-            graphics.handle_input_window(&event, &self.scene.input_settings);
+            let modifiers = gui.egui_state.egui_ctx().input(|input| input.modifiers);
+            if !is_key_shortcut(&event, modifiers) {
+                graphics.handle_input_window(&event, &self.scene.input_settings);
+            }
 
             // Handle events processed by the application
             let dt_secs = self.dt.as_secs() as f32 + self.dt.subsec_micros() as f32 / 1_000_000.;

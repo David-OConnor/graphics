@@ -2001,11 +2001,12 @@ impl GraphicsState {
                 .render(&mut egui_pass, &tris, &screen_descriptor);
         }
 
-        for x in gui_full_output.textures_delta.free.drain() {
-            gui.egui_renderer.free_texture(&x)
-        }
-
         queue.submit(Some(encoder.finish()));
+
+        // The closing frame can still reference textures egui released this frame.
+        for id in gui_full_output.textures_delta.free.drain() {
+            gui.egui_renderer.free_texture(&id);
+        }
 
         queue.present(surface_texture);
 
