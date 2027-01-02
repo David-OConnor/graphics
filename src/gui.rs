@@ -10,11 +10,31 @@ use wgpu::{self, CommandEncoder, Device, Queue, TextureFormat};
 use winit::window::Window;
 
 use crate::{
-    graphics::GraphicsState,
+    graphics::{EntityUpdate, GraphicsState},
     text_overlay::{draw_framerate, draw_text_overlay},
     types::{EngineUpdates, Scene, UiSettings},
     vector_overlay::draw_vector_overlays,
 };
+
+// A discarded egui pass still mutates the scene. Keep its upload requests until the frame draws.
+fn merge_gui_updates(frame: &mut EngineUpdates, pass: EngineUpdates) {
+    frame.meshes |= pass.meshes;
+    frame.camera |= pass.camera;
+    frame.lighting |= pass.lighting;
+    frame.request_redraw |= pass.request_redraw;
+
+    // Only the last layout determines the viewport.
+    frame.ui_reserved_px = pass.ui_reserved_px;
+    if pass.graphics_settings.is_some() {
+        frame.graphics_settings = pass.graphics_settings;
+    }
+
+    frame.entities = match (std::mem::take(&mut frame.entities), pass.entities) {
+        (EntityUpdate::None, update) | (update, EntityUpdate::None) => update,
+        // Partial updates from different passes may refer to different instance layouts.
+        _ => EntityUpdate::All,
+    };
+}
 
 /// State related to the GUI.
 pub(crate) struct GuiState {
@@ -115,7 +135,8 @@ impl GuiState {
         // Clone the cheap context handle so the closure can also update the other GuiState fields.
         let ctx = self.egui_state.egui_ctx().clone();
         let mut full_output = ctx.run_ui(raw_input, |ui| {
-            *updates_gui = gui_handler(user_state, ui, &mut graphics.scene);
+            let pass = gui_handler(user_state, ui, &mut graphics.scene);
+            merge_gui_updates(updates_gui, pass);
 
             // The application reports this in EGUI points, e.g. from a panel's `response.rect`.
             // The 3D viewport is in physical pixels; these differ when the display is scaled,
